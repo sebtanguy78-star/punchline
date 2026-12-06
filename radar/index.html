@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radar — empreinte, entreprises & contacts</title>
+<meta name="robots" content="noindex">
+<style>
+:root{
+  color-scheme: light;
+  --bg1:#e9eefb; --bg2:#f7e9f1; --bg3:#e6f6f1;
+  --glass: rgba(255,255,255,.55);
+  --glass-strong: rgba(255,255,255,.72);
+  --stroke: rgba(255,255,255,.75);
+  --stroke-in: rgba(0,0,0,.06);
+  --shadow: 0 10px 40px rgba(30,40,80,.12), 0 1px 2px rgba(30,40,80,.06);
+  --text-primary:#1c1c1e; --text-secondary:#6b6b72; --text-tertiary:#9a9aa1;
+  --accent:#0a84ff;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894;
+  --good:#1f9d55; --warn:#c77700; --crit:#d93636;
+  --radius: 22px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg1:#0d1020; --bg2:#1a0f1c; --bg3:#081a17;
+    --glass: rgba(40,40,48,.45);
+    --glass-strong: rgba(48,48,56,.65);
+    --stroke: rgba(255,255,255,.12);
+    --stroke-in: rgba(255,255,255,.06);
+    --shadow: 0 10px 40px rgba(0,0,0,.45);
+    --text-primary:#f2f2f7; --text-secondary:#a1a1aa; --text-tertiary:#6e6e76;
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888;
+    --good:#34c759; --warn:#ff9f0a; --crit:#ff5a5f;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display","SF Pro Text","Inter","Helvetica Neue",Arial,sans-serif;
+  color:var(--text-primary); -webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(60vw 60vw at 10% 0%, var(--bg2), transparent 60%),
+    radial-gradient(55vw 55vw at 100% 20%, var(--bg3), transparent 60%),
+    radial-gradient(70vw 70vw at 50% 100%, var(--bg1), transparent 65%),
+    var(--bg1);
+  background-attachment: fixed;
+}
+/* floating blobs for the liquid effect */
+.blob{position:fixed;border-radius:50%;filter:blur(60px);opacity:.55;z-index:-1;pointer-events:none;animation:float 22s ease-in-out infinite alternate}
+.b1{width:380px;height:380px;background:#7fb2ff;top:-80px;left:-60px}
+.b2{width:320px;height:320px;background:#ffb1d4;bottom:-60px;right:-40px;animation-delay:-8s}
+.b3{width:260px;height:260px;background:#8ff0cf;top:40%;left:55%;animation-delay:-14s}
+@media (prefers-color-scheme: dark){.blob{opacity:.22}}
+@keyframes float{to{transform:translate(40px,30px) scale(1.08)}}
+@media (prefers-reduced-motion: reduce){.blob{animation:none}}
+
+.glass{
+  background:var(--glass);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border:1px solid var(--stroke);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.5);
+  border-radius:var(--radius);
+}
+@media (prefers-color-scheme: dark){.glass{box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.08)}}
+
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:30px;letter-spacing:-.02em;margin:0;font-weight:700}
+.sub{color:var(--text-secondary);font-size:14px;margin-top:4px}
+
+.seg{display:inline-flex;padding:4px;gap:2px;border-radius:14px}
+.seg button{border:0;background:transparent;color:var(--text-primary);font:inherit;font-size:14px;font-weight:500;padding:8px 16px;border-radius:10px;cursor:pointer;transition:background .2s}
+.seg button[aria-selected="true"]{background:var(--glass-strong);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.seg button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:2px}
+
+.panel{display:none}
+.panel.on{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+
+.card{padding:20px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:2fr 1fr}
+@media (max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}}
+.mt{margin-top:16px}
+
+.search{display:flex;gap:10px;padding:10px;flex-wrap:wrap}
+input,select,textarea{
+  font:inherit;font-size:15px;color:var(--text-primary);
+  background:var(--glass-strong);border:1px solid var(--stroke-in);border-radius:12px;padding:11px 14px;min-width:0
+}
+textarea{resize:vertical;min-height:70px;width:100%}
+.search input{flex:1 1 180px}
+.btn{border:0;font:inherit;font-size:15px;font-weight:600;padding:11px 18px;border-radius:12px;cursor:pointer;background:var(--accent);color:#fff;transition:transform .1s, filter .2s}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--glass-strong);color:var(--text-primary);border:1px solid var(--stroke-in)}
+.btn.sm{font-size:13px;padding:7px 12px;border-radius:10px}
+
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);font-weight:600}
+.stat{font-size:34px;font-weight:700;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.muted{color:var(--text-secondary);font-size:13px}
+.h2{font-size:17px;font-weight:650;margin:0 0 12px}
+.notice{font-size:13px;color:var(--text-secondary);padding:12px 16px;line-height:1.5}
+.notice b{color:var(--text-primary)}
+
+/* empreinte */
+.src{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--glass-strong);border:1px solid var(--stroke-in)}
+.src .ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px;flex:none}
+.src .nm{font-weight:600;font-size:14px}
+.src .act{margin-left:auto;display:flex;gap:6px;align-items:center}
+.src a{color:var(--accent);text-decoration:none;font-size:13px;font-weight:600}
+.src select{padding:6px 8px;font-size:12px;border-radius:9px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--glass-strong);border:1px solid var(--stroke-in)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+.ring{display:flex;align-items:center;gap:20px}
+.tips li{margin:6px 0;font-size:14px;line-height:1.45}
+.tips a{color:var(--accent)}
+
+/* entreprises */
+.co{padding:16px;border-radius:18px;background:var(--glass-strong);border:1px solid var(--stroke-in);cursor:pointer;transition:transform .15s}
+.co:hover{transform:translateY(-2px)}
+.co .t{font-weight:650;font-size:15px}
+.co .m{font-size:12.5px;color:var(--text-secondary);margin-top:4px;line-height:1.5}
+svg text{font-family:inherit}
+.tip{position:fixed;pointer-events:none;padding:8px 11px;border-radius:12px;font-size:12.5px;z-index:50;opacity:0;transition:opacity .12s;max-width:260px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--stroke-in)}
+th{color:var(--text-secondary);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.timeline{position:relative;padding-left:22px}
+.timeline:before{content:"";position:absolute;left:6px;top:4px;bottom:4px;width:2px;background:var(--stroke-in)}
+.ev{position:relative;margin:0 0 14px}
+.ev:before{content:"";position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--series-2);box-shadow:0 0 0 3px var(--glass-strong)}
+.ev .d{font-size:12px;color:var(--text-secondary)}
+.ev .x{font-size:14px;font-weight:550}
+.empty{text-align:center;color:var(--text-secondary);padding:40px 10px;font-size:14px}
+.spin{width:22px;height:22px;border:3px solid var(--stroke-in);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite;margin:30px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* contacts */
+.ct{padding:16px;border-radius:18px;background:var(--glass-strong);border:1px solid var(--stroke-in);position:relative}
+.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:16px;flex:none}
+.ct .row{display:flex;gap:12px;align-items:center}
+.ct .n{font-weight:650}
+.ct .r{font-size:13px;color:var(--text-secondary)}
+.ct .info{font-size:13px;margin-top:10px;line-height:1.6;word-break:break-word}
+.ct .info a{color:var(--accent);text-decoration:none}
+.ct .del{position:absolute;top:10px;right:10px;border:0;background:transparent;color:var(--text-tertiary);cursor:pointer;font-size:16px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+dialog{border:0;padding:0;background:transparent;color:inherit;max-width:520px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.25);backdrop-filter:blur(4px)}
+.form{padding:22px;display:grid;gap:10px}
+.form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.consent{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--text-secondary)}
+footer{margin-top:30px;text-align:center;font-size:12px;color:var(--text-tertiary);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<div class="tip glass" id="tip" role="tooltip"></div>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Radar</h1>
+      <div class="sub">Ton empreinte en ligne, les registres officiels des entreprises et tes contacts. Uniquement des sources publiques et légales.</div>
+    </div>
+    <nav class="seg glass" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="moi">Mon empreinte</button>
+      <button role="tab" aria-selected="false" data-tab="pro">Entreprises</button>
+      <button role="tab" aria-selected="false" data-tab="ct">Contacts</button>
+    </nav>
+  </header>
+
+  <!-- ============ MON EMPREINTE ============ -->
+  <section class="panel on" id="moi">
+    <div class="glass notice">
+      <b>Audit de ta propre présence en ligne.</b> L'appli prépare une recherche par plateforme. Tu ouvres chaque lien toi-même, tu notes ce que tu y trouves et le score se calcule. Rien n'est aspiré ni envoyé ailleurs : tout reste dans ton navigateur.
+    </div>
+    <div class="glass search mt">
+      <input id="meFirst" placeholder="Ton prénom" autocomplete="given-name">
+      <input id="meLast" placeholder="Ton nom" autocomplete="family-name">
+      <input id="meCity" placeholder="Ville (facultatif)">
+      <button class="btn" id="meGo">Préparer l'audit</button>
+    </div>
+    <label class="consent mt" style="padding:0 6px"><input type="checkbox" id="meOk" checked> Je fais cet audit sur moi-même, ou avec l'accord explicite de la personne concernée.</label>
+
+    <div class="grid g2 mt">
+      <div class="glass card">
+        <h2 class="h2">Sources à vérifier</h2>
+        <div class="grid" id="srcList" style="gap:10px"><div class="empty">Entre ton nom pour générer la liste.</div></div>
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="glass card">
+          <div class="label">Score d'exposition</div>
+          <div class="ring mt">
+            <svg width="120" height="120" viewBox="0 0 120 120" aria-labelledby="scoreTxt">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--stroke-in)" stroke-width="10"/>
+              <circle id="scoreArc" cx="60" cy="60" r="50" fill="none" stroke="var(--series-1)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" transform="rotate(-90 60 60)" style="transition:stroke-dashoffset .6s ease"/>
+              <text id="scoreTxt" x="60" y="68" text-anchor="middle" font-size="28" font-weight="700" fill="var(--text-primary)">–</text>
+            </svg>
+            <div>
+              <div id="scoreLbl" style="font-weight:650">Pas encore évalué</div>
+              <div class="muted" id="scoreDet" style="margin-top:4px">0 source vérifiée</div>
+            </div>
+          </div>
+          <div class="legend" id="scoreLegend"></div>
+        </div>
+        <div class="glass card">
+          <h2 class="h2">Faire supprimer une info</h2>
+          <ul class="tips" style="padding-left:18px;margin:0">
+            <li><a href="https://support.google.com/websearch/answer/12719076" target="_blank" rel="noopener">Google « Résultats vous concernant »</a> : retirer de Google ton adresse, ton téléphone ou ton e-mail.</li>
+            <li><a href="https://reports.google.com/upr/r/search?lang=fr" target="_blank" rel="noopener">Formulaire de droit à l'oubli (RGPD)</a> pour Google.</li>
+            <li><a href="https://www.cnil.fr/fr/modele/courrier/supprimer-des-informations-vous-concernant-dun-site-internet" target="_blank" rel="noopener">Modèle de courrier de la CNIL</a> pour demander à un site d'effacer tes données.</li>
+            <li><a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener">Porter plainte auprès de la CNIL</a> si le site ne répond pas sous 1 mois.</li>
+            <li><a href="https://haveibeenpwned.com/" target="_blank" rel="noopener">Have I Been Pwned</a> : savoir si ton e-mail figure dans une fuite de données.</li>
+            <li>Réseaux sociaux : passe tes comptes en privé et masque ta liste d'amis et d'abonnés.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENTREPRISES ============ -->
+  <section class="panel" id="pro">
+    <div class="glass notice">
+      <b>Registre officiel des entreprises françaises</b> (INSEE / RNE), consulté via l'<a href="https://recherche-entreprises.api.gouv.fr" target="_blank" rel="noopener" style="color:var(--accent)">API publique de l'État</a>. Tu vois les sociétés, leurs dirigeants, les mandats et les chiffres déposés. Les personnes qui ont demandé la non-diffusion de leurs données sont masquées automatiquement.
+    </div>
+    <div class="glass search mt">
+      <select id="proMode" aria-label="Type de recherche">
+        <option value="person">Un dirigeant</option>
+        <option value="company">Une société / SIREN</option>
+      </select>
+      <input id="proA" placeholder="Prénom">
+      <input id="proB" placeholder="Nom">
+      <button class="btn" id="proGo">Rechercher</button>
+    </div>
+
+    <div class="grid g4 mt" id="kpis" hidden>
+      <div class="glass card"><div class="label">Sociétés</div><div class="stat" id="k1">0</div></div>
+      <div class="glass card"><div class="label">Actives</div><div class="stat" id="k2">0</div></div>
+      <div class="glass card"><div class="label">Co-dirigeants</div><div class="stat" id="k3">0</div></div>
+      <div class="glass card"><div class="label">Plus ancienne</div><div class="stat" id="k4">–</div></div>
+    </div>
+
+    <div id="proOut" class="mt"><div class="glass card empty">Cherche un dirigeant (prénom + nom) ou une société.</div></div>
+  </section>
+
+  <!-- ============ CONTACTS ============ -->
+  <section class="panel" id="ct">
+    <div class="glass notice">
+      <b>Ton carnet de contacts visuel.</b> Tu saisis toi-même les infos que tes contacts t'ont données. Tout est stocké uniquement dans ce navigateur (localStorage). Tu peux l'exporter ou le vider quand tu veux.
+    </div>
+    <div class="glass search mt" style="align-items:center">
+      <input id="ctQ" placeholder="Filtrer (nom, société, tag)…">
+      <button class="btn" id="ctAdd">+ Nouveau contact</button>
+      <button class="btn ghost" id="ctExp">Exporter</button>
+      <label class="btn ghost" style="display:inline-flex;align-items:center">Importer<input type="file" id="ctImp" accept="application/json" hidden></label>
+    </div>
+    <div class="grid g2 mt">
+      <div class="glass card">
+        <h2 class="h2">Réseau</h2>
+        <div id="ctGraph"></div>
+        <div class="legend"><span><span class="dot" style="background:var(--series-1)"></span> Contact</span><span><span class="dot" style="background:var(--series-2)"></span> Société</span></div>
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="glass card"><div class="label">Contacts</div><div class="stat" id="ctN">0</div></div>
+        <div class="glass card"><div class="label">Sociétés</div><div class="stat" id="ctC">0</div></div>
+        <div class="glass card"><h2 class="h2">Tags</h2><div class="tags" id="ctTags"><span class="muted">Aucun</span></div></div>
+      </div>
+    </div>
+    <div class="grid g3 mt" id="ctList"></div>
+  </section>
+
+  <footer>Données publiques et légales uniquement. Aucune collecte automatique sur les réseaux sociaux.<br>Utiliser ces informations pour harceler, démarcher sans consentement ou ficher quelqu'un est interdit (RGPD, art. 226-18 et suivants du Code pénal).</footer>
+</div>
+
+<dialog id="dlg">
+  <form class="glass form" method="dialog" id="ctForm">
+    <h2 class="h2" style="margin:0">Nouveau contact</h2>
+    <div class="two"><input name="first" placeholder="Prénom" required><input name="last" placeholder="Nom" required></div>
+    <div class="two"><input name="role" placeholder="Poste"><input name="company" placeholder="Société"></div>
+    <div class="two"><input name="email" type="email" placeholder="E-mail"><input name="phone" placeholder="Téléphone"></div>
+    <input name="url" type="url" placeholder="Lien public (site, LinkedIn…)">
+    <input name="tags" placeholder="Tags séparés par des virgules (client, partenaire…)">
+    <textarea name="notes" placeholder="Notes"></textarea>
+    <label class="consent"><input type="checkbox" name="consent" required> La personne m'a communiqué ces informations ou elles sont publiques et professionnelles.</label>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn ghost" value="cancel" formnovalidate>Annuler</button>
+      <button class="btn" value="ok">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const store = {
+  get(k, d){ try{ return JSON.parse(localStorage.getItem('radar.'+k)) ?? d }catch{ return d } },
+  set(k, v){ localStorage.setItem('radar.'+k, JSON.stringify(v)) }
+};
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === b.dataset.tab));
+  if (b.dataset.tab === 'ct') renderContacts();
+});
+
+/* ---------- tooltip ---------- */
+const tip = $('#tip');
+function showTip(e, html){ tip.innerHTML = html; tip.style.opacity = 1; moveTip(e) }
+function moveTip(e){ const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x+'px'; tip.style.top = (e.clientY + 14)+'px' }
+function hideTip(){ tip.style.opacity = 0 }
+
+/* =========================================================
+   1. MON EMPREINTE
+   ========================================================= */
+const SOURCES = [
+  {id:'g',  n:'Google',            c:'#4285f4', u:q=>`https://www.google.com/search?q=${q}`},
+  {id:'gi', n:'Google Images',     c:'#34a853', u:q=>`https://www.google.com/search?tbm=isch&q=${q}`},
+  {id:'gn', n:'Google Actualités', c:'#5f6368', u:q=>`https://news.google.com/search?q=${q}&hl=fr`},
+  {id:'li', n:'LinkedIn',          c:'#0a66c2', u:q=>`https://www.linkedin.com/search/results/people/?keywords=${q}`},
+  {id:'fb', n:'Facebook',          c:'#1877f2', u:q=>`https://www.facebook.com/search/people/?q=${q}`},
+  {id:'ig', n:'Instagram',         c:'#d62976', u:q=>`https://www.google.com/search?q=site:instagram.com+${q}`},
+  {id:'tt', n:'TikTok',            c:'#111111', u:q=>`https://www.tiktok.com/search/user?q=${q}`},
+  {id:'x',  n:'X / Twitter',       c:'#000000', u:q=>`https://x.com/search?q=${q}&f=user`},
+  {id:'pi', n:'Pinterest',         c:'#e60023', u:q=>`https://www.pinterest.fr/search/users/?q=${q}`},
+  {id:'yt', n:'YouTube',           c:'#ff0000', u:q=>`https://www.youtube.com/results?search_query=${q}`},
+  {id:'pa', n:'Pappers',           c:'#2b3a67', u:q=>`https://www.pappers.fr/recherche-dirigeants?q=${q}`},
+  {id:'pj', n:'PagesJaunes / Pages Blanches', c:'#f2c200', u:q=>`https://www.pagesjaunes.fr/pagesblanches/recherche?quoiqui=${q}`},
+];
+const STATES = [
+  {v:'',     l:'À vérifier',       c:'var(--text-tertiary)', w:null},
+  {v:'none', l:'Rien trouvé',      c:'var(--good)',  w:0},
+  {v:'ok',   l:'Présent, maîtrisé',c:'var(--warn)',  w:.4},
+  {v:'bad',  l:'À supprimer',      c:'var(--crit)',  w:1},
+];
+let me = store.get('me', {first:'',last:'',city:'',st:{}});
+$('#meFirst').value = me.first; $('#meLast').value = me.last; $('#meCity').value = me.city;
+
+function renderMe(){
+  const name = `${me.first} ${me.last}`.trim();
+  if (!name){ $('#srcList').innerHTML = '<div class="empty">Entre ton nom pour générer la liste.</div>'; return renderScore() }
+  const q = encodeURIComponent(`"${name}"${me.city ? ' ' + me.city : ''}`);
+  $('#srcList').innerHTML = SOURCES.map(s => {
+    const st = me.st[s.id] || '';
+    return `<div class="src">
+      <div class="ico" style="background:${s.c}">${esc(s.n[0])}</div>
+      <div><div class="nm">${esc(s.n)}</div>${chip(st)}</div>
+      <div class="act">
+        <a href="${s.u(q)}" target="_blank" rel="noopener noreferrer">Ouvrir ↗</a>
+        <select data-id="${s.id}" aria-label="Résultat ${esc(s.n)}">
+          ${STATES.map(x => `<option value="${x.v}" ${x.v===st?'selected':''}>${x.l}</option>`).join('')}
+        </select>
+      </div></div>`;
+  }).join('');
+  $('#srcList').querySelectorAll('select').forEach(sel => sel.onchange = () => {
+    me.st[sel.dataset.id] = sel.value; store.set('me', me); renderMe();
+  });
+  renderScore();
+}
+function chip(v){
+  const s = STATES.find(x => x.v === v) || STATES[0];
+  const icon = {none:'✓', ok:'•', bad:'!'}[v] || '○';
+  return `<span class="chip" style="margin-top:4px"><span aria-hidden="true" style="color:${s.c};font-weight:800">${icon}</span>${s.l}</span>`;
+}
+function renderScore(){
+  const vals = Object.values(me.st).filter(Boolean);
+  const arc = $('#scoreArc');
+  const counts = {none:0, ok:0, bad:0}; vals.forEach(v => counts[v]++);
+  $('#scoreLegend').innerHTML = STATES.slice(1).map(s => `<span><span class="dot" style="background:${s.c}"></span> ${s.l} · ${counts[s.v]}</span>`).join('');
+  if (!vals.length){ arc.style.strokeDashoffset = 314.16; $('#scoreTxt').textContent = '–'; $('#scoreLbl').textContent = 'Pas encore évalué'; $('#scoreDet').textContent = '0 source vérifiée'; return }
+  const score = Math.round(100 * vals.reduce((a,v) => a + STATES.find(s => s.v === v).w, 0) / vals.length);
+  arc.style.strokeDashoffset = 314.16 * (1 - score/100);
+  arc.style.stroke = score < 25 ? 'var(--good)' : score < 60 ? 'var(--warn)' : 'var(--crit)';
+  $('#scoreTxt').textContent = score;
+  $('#scoreLbl').textContent = score < 25 ? 'Exposition faible' : score < 60 ? 'Exposition modérée' : 'Exposition élevée';
+  $('#scoreDet').textContent = `${vals.length} / ${SOURCES.length} sources vérifiées`;
+}
+$('#meGo').onclick = () => {
+  if (!$('#meOk').checked){ alert("Cet audit ne se fait que sur soi-même ou avec l'accord de la personne."); return }
+  const f = $('#meFirst').value.trim(), l = $('#meLast').value.trim();
+  if (f !== me.first || l !== me.last) me.st = {};
+  me.first = f; me.last = l; me.city = $('#meCity').value.trim();
+  store.set('me', me); renderMe();
+};
+renderMe();
+
+/* =========================================================
+   2. ENTREPRISES — API Recherche d'entreprises (data.gouv)
+   ========================================================= */
+const API = 'https://recherche-entreprises.api.gouv.fr/search';
+$('#proMode').onchange = () => {
+  const p = $('#proMode').value === 'person';
+  $('#proA').placeholder = p ? 'Prénom' : 'Nom de la société ou SIREN';
+  $('#proB').hidden = !p;
+};
+[$('#proA'), $('#proB')].forEach(i => i.onkeydown = e => { if (e.key === 'Enter') proSearch() });
+$('#proGo').onclick = proSearch;
+
+const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', {year:'numeric', month:'short'}) : '–';
+const fmtEur = n => n == null ? '–' : new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR', notation: Math.abs(n) >= 1e6 ? 'compact' : 'standard', maximumFractionDigits: Math.abs(n) >= 1e6 ? 1 : 0}).format(n);
+const fmtAxis = n => new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR', notation:'compact', maximumFractionDigits: 1}).format(n);
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+
+async function proSearch(){
+  const person = $('#proMode').value === 'person';
+  const a = $('#proA').value.trim(), b = $('#proB').value.trim();
+  if (!a || (person && !b)) return;
+  const url = new URL(API);
+  url.searchParams.set('per_page', 25);
+  if (person){ url.searchParams.set('nom_personne', b); url.searchParams.set('prenoms_personne', a); url.searchParams.set('type_personne', 'dirigeant') }
+  else url.searchParams.set('q', a);
+  $('#kpis').hidden = true;
+  $('#proOut').innerHTML = '<div class="glass card"><div class="spin"></div></div>';
+  try{
+    const r = await fetch(url);
+    if (r.status === 429) throw new Error("Trop de requêtes. Réessaie dans quelques secondes.");
+    if (!r.ok) throw new Error('Erreur ' + r.status);
+    const data = await r.json();
+    // respect non-diffusion: drop entities with partial diffusion
+    const res = (data.results || []).filter(x => x.statut_diffusion !== 'P');
+    renderPro(res, person ? {first:a, last:b} : null, data.total_results);
+  }catch(e){
+    $('#proOut').innerHTML = `<div class="glass card empty">Impossible de joindre le registre : ${esc(e.message)}</div>`;
+  }
+}
+
+function personName(d){ return d.type_dirigeant === 'personne morale' ? (d.denomination || 'Personne morale') : `${d.prenoms || ''} ${d.nom || ''}`.trim() }
+function isTarget(d, t){ return t && d.type_dirigeant === 'personne physique' && norm(d.nom) === norm(t.last) && norm(d.prenoms).split(/\s+/).includes(norm(t.first).split(/\s+/)[0]) }
+
+function renderPro(res, target, total){
+  if (!res.length){ $('#proOut').innerHTML = '<div class="glass card empty">Aucun résultat dans le registre.</div>'; return }
+  const co = new Map();
+  res.forEach(c => c.dirigeants.forEach(d => { if (!isTarget(d, target)) co.set(personName(d), (co.get(personName(d)) || 0) + 1) }));
+  const actives = res.filter(c => c.etat_administratif === 'A').length;
+  const oldest = res.map(c => c.date_creation).filter(Boolean).sort()[0];
+  $('#k1').textContent = res.length + (total > res.length ? '+' : '');
+  $('#k2').textContent = actives;
+  $('#k3').textContent = target ? co.size : '–';
+  $('#k4').textContent = oldest ? oldest.slice(0,4) : '–';
+  $('#kpis').hidden = false;
+
+  const rolesOf = c => target ? c.dirigeants.filter(d => isTarget(d, target)).map(d => d.qualite).filter(Boolean) : [];
+  const events = res.flatMap(c => [
+    c.date_creation && {d:c.date_creation, x:`Création de ${c.nom_complet}`},
+    c.date_fermeture && {d:c.date_fermeture, x:`Fermeture de ${c.nom_complet}`},
+  ].filter(Boolean)).sort((a,b) => b.d.localeCompare(a.d)).slice(0, 14);
+
+  $('#proOut').innerHTML = `
+    <div class="grid g2">
+      <div class="glass card">
+        <h2 class="h2">${target ? 'Graphe des mandats' : 'Sociétés et dirigeants'}</h2>
+        <div id="net"></div>
+        <div class="legend">
+          ${target ? '<span><span class="dot" style="background:var(--series-1)"></span> Personne recherchée</span>' : ''}
+          <span><span class="dot" style="background:var(--series-2)"></span> Société</span>
+          <span><span class="dot" style="background:var(--series-3)"></span> Autre dirigeant</span>
+          <span><span class="dot" style="background:var(--text-tertiary)"></span> Société fermée</span>
+        </div>
+      </div>
+      <div class="glass card">
+        <h2 class="h2">Chronologie</h2>
+        <div class="timeline">${events.map(e => `<div class="ev"><div class="d">${fmtDate(e.d)}</div><div class="x">${esc(e.x)}</div></div>`).join('') || '<div class="muted">–</div>'}</div>
+      </div>
+    </div>
+    <div class="glass card mt" id="finCard" hidden>
+      <h2 class="h2">Chiffre d'affaires publié <span class="muted" id="finName"></span></h2>
+      <div id="fin"></div>
+    </div>
+    <div class="grid g3 mt">${res.map((c, i) => `
+      <div class="co" data-i="${i}" tabindex="0">
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <div class="t">${esc(c.nom_complet)}</div>
+          <span class="chip"><span class="dot" style="background:${c.etat_administratif === 'A' ? 'var(--good)' : 'var(--crit)'}"></span>${c.etat_administratif === 'A' ? 'Active' : 'Fermée'}</span>
+        </div>
+        <div class="m">SIREN ${esc(c.siren)} · créée ${fmtDate(c.date_creation)}<br>
+          ${esc(c.siege?.libelle_commune || '')} ${c.siege?.code_postal ? '(' + esc(c.siege.code_postal) + ')' : ''} · NAF ${esc(c.activite_principale || '–')}<br>
+          ${rolesOf(c).length ? 'Rôle : <b>' + esc(rolesOf(c).join(', ')) + '</b><br>' : ''}
+          ${c.nombre_etablissements_ouverts ?? 0} établissement(s) ouvert(s)
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+          <a class="btn ghost sm" href="https://annuaire-entreprises.data.gouv.fr/entreprise/${esc(c.siren)}" target="_blank" rel="noopener">Annuaire officiel ↗</a>
+          <a class="btn ghost sm" href="https://www.pappers.fr/entreprise/${esc(c.siren)}" target="_blank" rel="noopener">Pappers ↗</a>
+        </div>
+      </div>`).join('')}
+    </div>
+    <div class="glass card mt">
+      <h2 class="h2">Vue tableau</h2>
+      <div style="overflow:auto"><table>
+        <thead><tr><th>Société</th><th>SIREN</th><th>Création</th><th>Statut</th><th>Dirigeants</th><th style="text-align:right">Dernier CA</th></tr></thead>
+        <tbody>${res.map(c => { const f = lastFin(c); return `<tr>
+          <td>${esc(c.nom_complet)}</td><td>${esc(c.siren)}</td><td>${fmtDate(c.date_creation)}</td>
+          <td>${c.etat_administratif === 'A' ? '✓ Active' : '✕ Fermée'}</td>
+          <td>${esc(c.dirigeants.slice(0,3).map(d => personName(d) + (d.qualite ? ' (' + d.qualite + ')' : '')).join(' · '))}${c.dirigeants.length > 3 ? ' …' : ''}</td>
+          <td class="num">${f ? fmtEur(f.ca) + ' <span class="muted">' + f.y + '</span>' : '–'}</td></tr>` }).join('')}
+        </tbody></table></div>
+    </div>`;
+
+  document.querySelectorAll('.co').forEach(el => {
+    const go = () => showFin(res[+el.dataset.i]);
+    el.onclick = e => { if (!e.target.closest('a')) go() };
+    el.onkeydown = e => { if (e.key === 'Enter') go() };
+  });
+  drawNet(res, target);
+  const firstWithFin = res.find(c => c.finances && Object.keys(c.finances).length);
+  if (firstWithFin) showFin(firstWithFin);
+}
+function lastFin(c){
+  const ys = Object.keys(c.finances || {}).sort();
+  const y = ys.find((_, i) => i === ys.length - 1);
+  return y && c.finances[y].ca != null ? {y, ca: c.finances[y].ca} : null;
+}
+
+/* bar chart: single series, CA per year */
+function showFin(c){
+  const rows = Object.entries(c.finances || {}).filter(([, v]) => v.ca != null).sort(([a],[b]) => a.localeCompare(b));
+  const card = $('#finCard');
+  if (!rows.length){ card.hidden = false; $('#finName').textContent = '· ' + c.nom_complet; $('#fin').innerHTML = '<div class="muted">Pas de comptes publiés pour cette société (comptes confidentiels ou non déposés).</div>'; return }
+  card.hidden = false; $('#finName').textContent = '· ' + c.nom_complet;
+  const W = Math.max(320, $('#fin').clientWidth || 700), H = 220, P = {l:64, r:12, t:12, b:28};
+  const max = Math.max(...rows.map(([, v]) => v.ca), 0), min = Math.min(...rows.map(([, v]) => v.ca), 0);
+  const y = v => P.t + (max - v) / ((max - min) || 1) * (H - P.t - P.b);
+  const bw = Math.min(48, (W - P.l - P.r) / rows.length - 8);
+  const step = (W - P.l - P.r) / rows.length;
+  const ticks = [0, .5, 1].map(t => min + (max - min) * t);
+  $('#fin').innerHTML = `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chiffre d'affaires par année">
+    ${ticks.map(t => `<line x1="${P.l}" x2="${W-P.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--stroke-in)"/><text x="${P.l-8}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${fmtAxis(t)}</text>`).join('')}
+    ${rows.map(([yr, v], i) => { const x = P.l + i*step + (step-bw)/2, top = Math.min(y(v.ca), y(0)), h = Math.max(2, Math.abs(y(v.ca) - y(0)));
+      return `<g class="bar" data-t="${esc(`<b>${yr}</b><br>CA : ${fmtEur(v.ca)}<br>Résultat net : ${fmtEur(v.resultat_net)}`)}">
+        <rect x="${x - 6}" y="${P.t}" width="${bw + 12}" height="${H - P.t - P.b}" fill="transparent"/>
+        <path d="${roundTop(x, top, bw, h, v.ca >= 0)}" fill="var(--series-1)"/>
+        <text x="${x + bw/2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--text-secondary)">${yr}</text></g>` }).join('')}
+  </svg>`;
+  $('#fin').querySelectorAll('.bar').forEach(g => {
+    g.onmousemove = e => showTip(e, g.dataset.t);
+    g.onmouseleave = hideTip;
+  });
+}
+function roundTop(x, y, w, h, up){
+  const r = Math.min(4, w/2, h);
+  return up
+    ? `M${x},${y+h} V${y+r} Q${x},${y} ${x+r},${y} H${x+w-r} Q${x+w},${y} ${x+w},${y+r} V${y+h} Z`
+    : `M${x},${y} V${y+h-r} Q${x},${y+h} ${x+r},${y+h} H${x+w-r} Q${x+w},${y+h} ${x+w},${y+h-r} V${y} Z`;
+}
+
+/* radial network: person -> companies -> other directors */
+function drawNet(res, target){
+  const box = $('#net'); const W = Math.max(340, box.clientWidth || 700), H = 440, cx = W/2, cy = H/2;
+  const nodes = [], links = [];
+  const center = target ? {id:'P', label:`${target.first} ${target.last}`, type:'p', x:cx, y:cy, r:16} : null;
+  if (center) nodes.push(center);
+  const comps = res.slice(0, 18);
+  const R1 = center ? Math.min(W, H) * .27 : Math.min(W, H) * .2;
+  const people = new Map();
+  comps.forEach((c, i) => {
+    const a = i / comps.length * Math.PI * 2 - Math.PI/2;
+    const n = {id:'C'+c.siren, label:c.nom_complet, type: c.etat_administratif === 'A' ? 'c' : 'cx', x:cx + Math.cos(a)*R1, y:cy + Math.sin(a)*R1, r:10, a,
+      info:`<b>${esc(c.nom_complet)}</b><br>SIREN ${esc(c.siren)}<br>${c.etat_administratif === 'A' ? 'Active' : 'Fermée'} · créée ${fmtDate(c.date_creation)}`};
+    nodes.push(n); if (center) links.push([center, n]);
+    c.dirigeants.filter(d => !isTarget(d, target)).slice(0, 4).forEach(d => {
+      const k = personName(d);
+      if (!people.has(k)) people.set(k, {id:'D'+k, label:k, type:'d', links:[], roles:[]});
+      const p = people.get(k); p.links.push(n); p.roles.push(`${d.qualite || 'Dirigeant'} · ${c.nom_complet}`);
+    });
+  });
+  const R2 = Math.min(W, H) * .44;
+  [...people.values()].slice(0, 40).forEach(p => {
+    const a = Math.atan2(p.links.reduce((s, n) => s + Math.sin(n.a), 0), p.links.reduce((s, n) => s + Math.cos(n.a), 0));
+    Object.assign(p, {a, r:6});
+    nodes.push(p); p.links.forEach(n => links.push([n, p]));
+  });
+  // spread outer ring evenly by angle order to avoid overlap
+  const outer = nodes.filter(n => n.type === 'd').sort((a, b) => a.a - b.a);
+  outer.forEach((p, i) => { const a = outer.length > 1 ? p.a * .35 + (i / outer.length * Math.PI * 2 - Math.PI) * .65 : p.a; p.x = cx + Math.cos(a)*R2*.95; p.y = cy + Math.sin(a)*R2*.92; p.a = a });
+  if (!center){ nodes.filter(n => n.type !== 'd').forEach(n => { n.x = cx + Math.cos(n.a)*R1; n.y = cy + Math.sin(n.a)*R1 }) }
+  const col = {p:'var(--series-1)', c:'var(--series-2)', cx:'var(--text-tertiary)', d:'var(--series-3)'};
+  const showLabel = n => n.type !== 'd' || (n.links && n.links.length > 1) || outer.length <= 12;
+  box.innerHTML = `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphe des sociétés et dirigeants">
+    ${links.map(([a, b]) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--text-tertiary)" stroke-opacity=".35" stroke-width="1.5"/>`).join('')}
+    ${nodes.map((n, i) => `<g class="nd" data-i="${i}" style="cursor:default">
+      <circle cx="${n.x}" cy="${n.y}" r="${n.r + 8}" fill="transparent"/>
+      <circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${col[n.type]}" stroke="var(--glass-strong)" stroke-width="2"/>
+      ${showLabel(n) ? `<text x="${n.x + (n.type==='p' ? 0 : Math.cos(n.a||0) * (n.r+6))}" y="${n.type==='p' ? n.y + n.r + 16 : n.y + Math.sin(n.a||0) * (n.r+6) + 4}" text-anchor="${n.type==='p' ? 'middle' : Math.cos(n.a) > .2 ? 'start' : Math.cos(n.a) < -.2 ? 'end' : 'middle'}" font-size="${n.type==='p' ? 13 : 11}" font-weight="${n.type==='p' ? 700 : 500}" fill="var(--text-primary)">${esc(trunc(n.label, n.type==='p' ? 40 : 22))}</text>` : ''}
+    </g>`).join('')}
+  </svg>`;
+  box.querySelectorAll('.nd').forEach(g => {
+    const n = nodes[+g.dataset.i];
+    const html = n.info || (n.type === 'p' ? `<b>${esc(n.label)}</b><br>${comps.length} société(s)` : `<b>${esc(n.label)}</b><br>${n.roles.map(esc).join('<br>')}`);
+    g.onmousemove = e => showTip(e, html); g.onmouseleave = hideTip;
+  });
+}
+const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+
+/* =========================================================
+   3. CONTACTS
+   ========================================================= */
+let contacts = store.get('contacts', []);
+const AV = ['#257de0','#f47230','#00b894','#6a4ce2','#ee7fac','#f2a600'];
+const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+$('#ctAdd').onclick = () => { $('#ctForm').reset(); $('#dlg').showModal() };
+$('#dlg').addEventListener('close', () => {
+  if ($('#dlg').returnValue !== 'ok') return;
+  const f = Object.fromEntries(new FormData($('#ctForm')));
+  contacts.push({id: crypto.randomUUID(), ...f, tags: (f.tags || '').split(',').map(t => t.trim()).filter(Boolean), created: Date.now()});
+  store.set('contacts', contacts); renderContacts();
+});
+$('#ctQ').oninput = renderContacts;
+$('#ctExp').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(contacts, null, 2)], {type:'application/json'}));
+  a.download = 'contacts-radar.json'; a.click();
+};
+$('#ctImp').onchange = async e => {
+  try{ const arr = JSON.parse(await e.target.files[0].text()); if (Array.isArray(arr)){ contacts = arr; store.set('contacts', contacts); renderContacts() } }
+  catch{ alert('Fichier invalide') }
+};
+function renderContacts(){
+  const q = norm($('#ctQ').value);
+  const list = contacts.filter(c => !q || norm([c.first, c.last, c.company, c.role, ...(c.tags || [])].join(' ')).includes(q));
+  const companies = [...new Set(contacts.map(c => c.company).filter(Boolean))];
+  $('#ctN').textContent = contacts.length; $('#ctC').textContent = companies.length;
+  const tagCount = {}; contacts.forEach(c => (c.tags || []).forEach(t => tagCount[t] = (tagCount[t] || 0) + 1));
+  $('#ctTags').innerHTML = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<button class="chip" style="cursor:pointer;color:inherit;font:inherit;font-size:12px" data-t="${esc(t)}">${esc(t)} · ${n}</button>`).join('') || '<span class="muted">Aucun</span>';
+  $('#ctTags').querySelectorAll('button').forEach(b => b.onclick = () => { $('#ctQ').value = b.dataset.t; renderContacts() });
+  $('#ctList').innerHTML = list.map(c => {
+    const ini = ((c.first || ' ')[0] + (c.last || ' ')[0]).toUpperCase();
+    const safeUrl = /^https?:\/\//i.test(c.url || '') ? c.url : '';
+    return `<div class="ct">
+      <button class="del" data-id="${esc(c.id)}" aria-label="Supprimer">✕</button>
+      <div class="row"><div class="av" style="background:${AV[hash(c.first + c.last) % AV.length]}">${esc(ini)}</div>
+        <div><div class="n">${esc(c.first)} ${esc(c.last)}</div><div class="r">${esc([c.role, c.company].filter(Boolean).join(' · '))}</div></div></div>
+      <div class="info">
+        ${c.email ? `✉︎ <a href="mailto:${esc(c.email)}">${esc(c.email)}</a><br>` : ''}
+        ${c.phone ? `☏ <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a><br>` : ''}
+        ${safeUrl ? `↗ <a href="${esc(safeUrl)}" target="_blank" rel="noopener">${esc(trunc(safeUrl.replace(/^https?:\/\//, ''), 40))}</a><br>` : ''}
+        ${c.notes ? `<span class="muted">${esc(c.notes)}</span>` : ''}
+      </div>
+      <div class="tags">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>
+    </div>`;
+  }).join('') || '<div class="glass card empty" style="grid-column:1/-1">Aucun contact. Clique sur « + Nouveau contact ».</div>';
+  $('#ctList').querySelectorAll('.del').forEach(b => b.onclick = () => {
+    if (!confirm('Supprimer ce contact ?')) return;
+    contacts = contacts.filter(c => c.id !== b.dataset.id); store.set('contacts', contacts); renderContacts();
+  });
+  drawContactGraph(list);
+}
+function drawContactGraph(list){
+  const box = $('#ctGraph'); const W = Math.max(320, box.clientWidth || 600), H = 340, cx = W/2, cy = H/2;
+  if (!list.length){ box.innerHTML = '<div class="empty">Le graphe apparaîtra ici.</div>'; return }
+  const comps = [...new Set(list.map(c => c.company).filter(Boolean))];
+  const cNodes = comps.map((name, i) => { const a = i / comps.length * Math.PI * 2 - Math.PI/2, R = comps.length > 1 ? Math.min(W, H) * .2 : 0; return {name, x: cx + Math.cos(a)*R, y: cy + Math.sin(a)*R, a} });
+  const byComp = {};
+  const pNodes = list.map(c => {
+    const cn = cNodes.find(n => n.name === c.company);
+    if (!cn) return {c, x:0, y:0, loose:true};
+    const k = byComp[cn.name] = (byComp[cn.name] || 0) + 1;
+    const total = list.filter(x => x.company === cn.name).length;
+    const a = (cn.a || 0) + (k - (total + 1)/2) * .5;
+    const R = Math.min(W, H) * (comps.length > 1 ? .42 : .3);
+    return {c, cn, x: cx + Math.cos(a)*R, y: cy + Math.sin(a)*R, a};
+  });
+  const loose = pNodes.filter(p => p.loose);
+  loose.forEach((p, i) => { p.x = 70 + (i % 8) * ((W - 140) / 7); p.y = H - 20 - Math.floor(i/10) * 30; p.a = Math.PI/2 });
+  box.innerHTML = `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Réseau de contacts">
+    ${pNodes.filter(p => p.cn).map(p => `<line x1="${p.cn.x}" y1="${p.cn.y}" x2="${p.x}" y2="${p.y}" stroke="var(--text-tertiary)" stroke-opacity=".4" stroke-width="1.5"/>`).join('')}
+    ${cNodes.map(n => `<g><circle cx="${n.x}" cy="${n.y}" r="12" fill="var(--series-2)" stroke="var(--glass-strong)" stroke-width="2"/><text x="${n.x}" y="${n.y - 18}" text-anchor="middle" font-size="12" font-weight="650" fill="var(--text-primary)">${esc(trunc(n.name, 20))}</text></g>`).join('')}
+    ${pNodes.map(p => `<g class="pn" data-t="${esc(`<b>${esc(p.c.first)} ${esc(p.c.last)}</b><br>${esc(p.c.role || '')}`)}">
+      <circle cx="${p.x}" cy="${p.y}" r="16" fill="transparent"/>
+      <circle cx="${p.x}" cy="${p.y}" r="7" fill="var(--series-1)" stroke="var(--glass-strong)" stroke-width="2"/>
+      <text x="${p.x}" y="${p.y + 20}" text-anchor="middle" font-size="11" fill="var(--text-secondary)">${esc(trunc(p.c.first + ' ' + (p.c.last || '')[0] + '.', 16))}</text></g>`).join('')}
+  </svg>`;
+  box.querySelectorAll('.pn').forEach(g => { g.onmousemove = e => showTip(e, g.dataset.t); g.onmouseleave = hideTip });
+}
+renderContacts();
+</script>
+</body>
+</html>
