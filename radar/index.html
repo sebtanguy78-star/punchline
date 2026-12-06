@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Radar — empreinte, entreprises & contacts</title>
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#e9eefb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1020" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2228%22 fill=%22%230a84ff%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2216%22 fill=%22none%22 stroke=%22white%22 stroke-width=%224%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%225%22 fill=%22white%22/%3E%3C/svg%3E">
 <style>
 :root{
   color-scheme: light;
@@ -85,6 +88,13 @@ h1{font-size:30px;letter-spacing:-.02em;margin:0;font-weight:700}
 .g3{grid-template-columns:repeat(3,1fr)}
 .g2{grid-template-columns:2fr 1fr}
 @media (max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}}
+@media (max-width:560px){
+  .wrap{padding:18px 12px 60px} h1{font-size:26px}
+  .seg{width:100%} .seg button{flex:1;padding:8px 6px;font-size:13px}
+  .search .btn{flex:1 1 auto} .search select{flex:1 1 100%}
+  .src{flex-wrap:wrap} .src .act{margin-left:48px;width:100%}
+  .stat{font-size:28px} .form .two{grid-template-columns:1fr}
+}
 .mt{margin-top:16px}
 
 .search{display:flex;gap:10px;padding:10px;flex-wrap:wrap}
@@ -150,7 +160,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .ct .r{font-size:13px;color:var(--text-secondary)}
 .ct .info{font-size:13px;margin-top:10px;line-height:1.6;word-break:break-word}
 .ct .info a{color:var(--accent);text-decoration:none}
-.ct .del{position:absolute;top:10px;right:10px;border:0;background:transparent;color:var(--text-tertiary);cursor:pointer;font-size:16px}
+.ct .del,.ct .edit{position:absolute;top:10px;right:10px;border:0;background:transparent;color:var(--text-tertiary);cursor:pointer;font-size:16px;padding:4px 6px;border-radius:8px}
+.ct .edit{right:36px}
+.ct .del:hover{color:var(--crit)}.ct .edit:hover{color:var(--accent)}
+.ct .n{padding-right:54px}
+.btn:disabled{opacity:.6;cursor:default}
 .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 dialog{border:0;padding:0;background:transparent;color:inherit;max-width:520px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(0,0,0,.25);backdrop-filter:blur(4px)}
@@ -187,6 +201,7 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:var(--text-tertiar
       <input id="meLast" placeholder="Ton nom" autocomplete="family-name">
       <input id="meCity" placeholder="Ville (facultatif)">
       <button class="btn" id="meGo">Préparer l'audit</button>
+      <button class="btn ghost" id="meReset" title="Effacer l'audit">Réinitialiser</button>
     </div>
     <label class="consent mt" style="padding:0 6px"><input type="checkbox" id="meOk" checked> Je fais cet audit sur moi-même, ou avec l'accord explicite de la personne concernée.</label>
 
@@ -282,7 +297,7 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:var(--text-tertiar
 
 <dialog id="dlg">
   <form class="glass form" method="dialog" id="ctForm">
-    <h2 class="h2" style="margin:0">Nouveau contact</h2>
+    <h2 class="h2" style="margin:0" id="dlgTitle">Nouveau contact</h2>
     <div class="two"><input name="first" placeholder="Prénom" required><input name="last" placeholder="Nom" required></div>
     <div class="two"><input name="role" placeholder="Poste"><input name="company" placeholder="Société"></div>
     <div class="two"><input name="email" type="email" placeholder="E-mail"><input name="phone" placeholder="Téléphone"></div>
@@ -317,6 +332,7 @@ document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
 const tip = $('#tip');
 function showTip(e, html){ tip.innerHTML = html; tip.style.opacity = 1; moveTip(e) }
 function moveTip(e){ const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x+'px'; tip.style.top = (e.clientY + 14)+'px' }
+let tipT;
 function hideTip(){ tip.style.opacity = 0 }
 
 /* =========================================================
@@ -391,6 +407,12 @@ $('#meGo').onclick = () => {
   me.first = f; me.last = l; me.city = $('#meCity').value.trim();
   store.set('me', me); renderMe();
 };
+$('#meReset').onclick = () => {
+  if (!confirm("Effacer ton nom et toutes les réponses de l'audit ?")) return;
+  me = {first:'', last:'', city:'', st:{}}; store.set('me', me);
+  $('#meFirst').value = $('#meLast').value = $('#meCity').value = ''; renderMe();
+};
+[$('#meFirst'), $('#meLast'), $('#meCity')].forEach(i => i.onkeydown = e => { if (e.key === 'Enter') $('#meGo').click() });
 renderMe();
 
 /* =========================================================
@@ -403,34 +425,57 @@ $('#proMode').onchange = () => {
   $('#proB').hidden = !p;
 };
 [$('#proA'), $('#proB')].forEach(i => i.onkeydown = e => { if (e.key === 'Enter') proSearch() });
-$('#proGo').onclick = proSearch;
+$('#proGo').onclick = () => proSearch();
 
 const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', {year:'numeric', month:'short'}) : '–';
 const fmtEur = n => n == null ? '–' : new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR', notation: Math.abs(n) >= 1e6 ? 'compact' : 'standard', maximumFractionDigits: Math.abs(n) >= 1e6 ? 1 : 0}).format(n);
 const fmtAxis = n => new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR', notation:'compact', maximumFractionDigits: 1}).format(n);
 const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
 
-async function proSearch(){
-  const person = $('#proMode').value === 'person';
-  const a = $('#proA').value.trim(), b = $('#proB').value.trim();
-  if (!a || (person && !b)) return;
-  const url = new URL(API);
-  url.searchParams.set('per_page', 25);
-  if (person){ url.searchParams.set('nom_personne', b); url.searchParams.set('prenoms_personne', a); url.searchParams.set('type_personne', 'dirigeant') }
-  else url.searchParams.set('q', a);
-  $('#kpis').hidden = true;
-  $('#proOut').innerHTML = '<div class="glass card"><div class="spin"></div></div>';
-  try{
-    const r = await fetch(url);
-    if (r.status === 429) throw new Error("Trop de requêtes. Réessaie dans quelques secondes.");
-    if (!r.ok) throw new Error('Erreur ' + r.status);
-    const data = await r.json();
-    // respect non-diffusion: drop entities with partial diffusion
-    const res = (data.results || []).filter(x => x.statut_diffusion !== 'P');
-    renderPro(res, person ? {first:a, last:b} : null, data.total_results);
-  }catch(e){
-    $('#proOut').innerHTML = `<div class="glass card empty">Impossible de joindre le registre : ${esc(e.message)}</div>`;
+let pro = null; // {url, page, pages, res, target, total}
+async function fetchRetry(url, tries = 3){
+  for (let i = 0; ; i++){
+    try{
+      const r = await fetch(url);
+      if (r.status === 429 && i < tries - 1){ await new Promise(ok => setTimeout(ok, 1200 * (i + 1))); continue }
+      if (r.status === 429) throw new Error('Le registre reçoit trop de demandes. Réessaie dans quelques secondes.');
+      if (!r.ok) throw new Error('Erreur ' + r.status);
+      return r.json();
+    }catch(e){
+      if (i >= tries - 1 || /Erreur|registre/.test(e.message)) throw e;
+      await new Promise(ok => setTimeout(ok, 800));
+    }
   }
+}
+async function proSearch(more = false){
+  if (!more){
+    const person = $('#proMode').value === 'person';
+    const a = $('#proA').value.trim(), b = $('#proB').value.trim();
+    if (!a || (person && !b)){ (a ? $('#proB') : $('#proA')).focus(); return }
+    const url = new URL(API);
+    url.searchParams.set('per_page', 25);
+    if (person){ url.searchParams.set('nom_personne', b); url.searchParams.set('prenoms_personne', a); url.searchParams.set('type_personne', 'dirigeant') }
+    else if (/^\d{9}$/.test(a.replace(/\s/g, ''))) url.searchParams.set('q', a.replace(/\s/g, ''));
+    else url.searchParams.set('q', a);
+    pro = {url, page:0, pages:1, res:[], target: person ? {first:a, last:b} : null, total:0};
+    $('#kpis').hidden = true;
+    $('#proOut').innerHTML = '<div class="glass card"><div class="spin"></div></div>';
+  }else{
+    const btn = $('#proMore'); if (btn){ btn.disabled = true; btn.textContent = 'Chargement…' }
+  }
+  $('#proGo').disabled = true;
+  try{
+    pro.url.searchParams.set('page', pro.page + 1);
+    const data = await fetchRetry(pro.url);
+    pro.page++; pro.pages = data.total_pages || 1; pro.total = data.total_results || 0;
+    // respect non-diffusion: drop entities with partial diffusion
+    const seen = new Set(pro.res.map(x => x.siren));
+    pro.res.push(...(data.results || []).filter(x => x.statut_diffusion !== 'P' && !seen.has(x.siren)));
+    renderPro(pro.res, pro.target, pro.total);
+  }catch(e){
+    if (more){ const btn = $('#proMore'); if (btn){ btn.disabled = false; btn.textContent = 'Réessayer' } }
+    else $('#proOut').innerHTML = `<div class="glass card empty">Impossible de joindre le registre : ${esc(e.message)}<br><button class="btn ghost sm mt" onclick="proSearch()">Réessayer</button></div>`;
+  }finally{ $('#proGo').disabled = false }
 }
 
 function personName(d){ return d.type_dirigeant === 'personne morale' ? (d.denomination || 'Personne morale') : `${d.prenoms || ''} ${d.nom || ''}`.trim() }
@@ -459,6 +504,7 @@ function renderPro(res, target, total){
       <div class="glass card">
         <h2 class="h2">${target ? 'Graphe des mandats' : 'Sociétés et dirigeants'}</h2>
         <div id="net"></div>
+        <div class="muted" style="margin-top:6px">Survole ou touche un point pour voir le détail.</div>
         <div class="legend">
           ${target ? '<span><span class="dot" style="background:var(--series-1)"></span> Personne recherchée</span>' : ''}
           <span><span class="dot" style="background:var(--series-2)"></span> Société</span>
@@ -502,7 +548,9 @@ function renderPro(res, target, total){
           <td>${esc(c.dirigeants.slice(0,3).map(d => personName(d) + (d.qualite ? ' (' + d.qualite + ')' : '')).join(' · '))}${c.dirigeants.length > 3 ? ' …' : ''}</td>
           <td class="num">${f ? fmtEur(f.ca) + ' <span class="muted">' + f.y + '</span>' : '–'}</td></tr>` }).join('')}
         </tbody></table></div>
-    </div>`;
+    </div>
+    ${pro && pro.page < pro.pages ? `<div style="text-align:center" class="mt"><button class="btn ghost" id="proMore">Charger plus de résultats (${res.length} sur ${total})</button></div>` : ''}`;
+  const more = $('#proMore'); if (more) more.onclick = () => proSearch(true);
 
   document.querySelectorAll('.co').forEach(el => {
     const go = () => showFin(res[+el.dataset.i]);
@@ -553,7 +601,8 @@ function roundTop(x, y, w, h, up){
 
 /* radial network: person -> companies -> other directors */
 function drawNet(res, target){
-  const box = $('#net'); const W = Math.max(340, box.clientWidth || 700), H = 440, cx = W/2, cy = H/2;
+  const box = $('#net'); const W = Math.max(300, box.clientWidth || 700), H = Math.min(440, Math.round(W * .95)), cx = W/2, cy = H/2;
+  const narrow = W < 560;
   const nodes = [], links = [];
   const center = target ? {id:'P', label:`${target.first} ${target.last}`, type:'p', x:cx, y:cy, r:16} : null;
   if (center) nodes.push(center);
@@ -582,8 +631,8 @@ function drawNet(res, target){
   outer.forEach((p, i) => { const a = outer.length > 1 ? p.a * .35 + (i / outer.length * Math.PI * 2 - Math.PI) * .65 : p.a; p.x = cx + Math.cos(a)*R2*.95; p.y = cy + Math.sin(a)*R2*.92; p.a = a });
   if (!center){ nodes.filter(n => n.type !== 'd').forEach(n => { n.x = cx + Math.cos(n.a)*R1; n.y = cy + Math.sin(n.a)*R1 }) }
   const col = {p:'var(--series-1)', c:'var(--series-2)', cx:'var(--text-tertiary)', d:'var(--series-3)'};
-  const showLabel = n => n.type !== 'd' || (n.links && n.links.length > 1) || outer.length <= 12;
-  box.innerHTML = `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphe des sociétés et dirigeants">
+  const showLabel = n => n.type === 'p' || (narrow ? (n.type !== 'd' && comps.length <= 8) : (n.type !== 'd' || (n.links && n.links.length > 1) || outer.length <= 12));
+  box.innerHTML = `<svg width="100%" viewBox="0 0 ${W} ${H}" style="overflow:visible" role="img" aria-label="Graphe des sociétés et dirigeants">
     ${links.map(([a, b]) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--text-tertiary)" stroke-opacity=".35" stroke-width="1.5"/>`).join('')}
     ${nodes.map((n, i) => `<g class="nd" data-i="${i}" style="cursor:default">
       <circle cx="${n.x}" cy="${n.y}" r="${n.r + 8}" fill="transparent"/>
@@ -594,7 +643,7 @@ function drawNet(res, target){
   box.querySelectorAll('.nd').forEach(g => {
     const n = nodes[+g.dataset.i];
     const html = n.info || (n.type === 'p' ? `<b>${esc(n.label)}</b><br>${comps.length} société(s)` : `<b>${esc(n.label)}</b><br>${n.roles.map(esc).join('<br>')}`);
-    g.onmousemove = e => showTip(e, html); g.onmouseleave = hideTip;
+    g.onmousemove = e => showTip(e, html); g.onmouseleave = hideTip; g.onclick = e => { showTip(e, html); clearTimeout(tipT); tipT = setTimeout(hideTip, 2500) };
   });
 }
 const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
@@ -605,11 +654,26 @@ const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 let contacts = store.get('contacts', []);
 const AV = ['#257de0','#f47230','#00b894','#6a4ce2','#ee7fac','#f2a600'];
 const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-$('#ctAdd').onclick = () => { $('#ctForm').reset(); $('#dlg').showModal() };
+let editing = null;
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+function openContact(c){
+  editing = c ? c.id : null;
+  const form = $('#ctForm'); form.reset();
+  $('#dlgTitle').textContent = c ? 'Modifier le contact' : 'Nouveau contact';
+  if (c){
+    ['first','last','role','company','email','phone','url','notes'].forEach(k => form.elements[k].value = c[k] || '');
+    form.elements.tags.value = (c.tags || []).join(', ');
+    form.elements.consent.checked = true;
+  }
+  $('#dlg').showModal();
+}
+$('#ctAdd').onclick = () => openContact(null);
 $('#dlg').addEventListener('close', () => {
   if ($('#dlg').returnValue !== 'ok') return;
   const f = Object.fromEntries(new FormData($('#ctForm')));
-  contacts.push({id: crypto.randomUUID(), ...f, tags: (f.tags || '').split(',').map(t => t.trim()).filter(Boolean), created: Date.now()});
+  const data = {...f, tags: (f.tags || '').split(',').map(t => t.trim()).filter(Boolean)};
+  if (editing) contacts = contacts.map(c => c.id === editing ? {...c, ...data, updated: Date.now()} : c);
+  else contacts.push({id: uid(), ...data, created: Date.now()});
   store.set('contacts', contacts); renderContacts();
 });
 $('#ctQ').oninput = renderContacts;
@@ -619,8 +683,9 @@ $('#ctExp').onclick = () => {
   a.download = 'contacts-radar.json'; a.click();
 };
 $('#ctImp').onchange = async e => {
-  try{ const arr = JSON.parse(await e.target.files[0].text()); if (Array.isArray(arr)){ contacts = arr; store.set('contacts', contacts); renderContacts() } }
+  try{ const arr = JSON.parse(await e.target.files[0].text()); if (Array.isArray(arr)){ contacts = arr.filter(c => c && typeof c === 'object' && c.first).map(c => ({...c, id: String(c.id || uid()), tags: Array.isArray(c.tags) ? c.tags.map(String) : []})); store.set('contacts', contacts); renderContacts() } }
   catch{ alert('Fichier invalide') }
+  e.target.value = '';
 };
 function renderContacts(){
   const q = norm($('#ctQ').value);
@@ -635,6 +700,7 @@ function renderContacts(){
     const safeUrl = /^https?:\/\//i.test(c.url || '') ? c.url : '';
     return `<div class="ct">
       <button class="del" data-id="${esc(c.id)}" aria-label="Supprimer">✕</button>
+      <button class="edit" data-id="${esc(c.id)}" aria-label="Modifier">✎</button>
       <div class="row"><div class="av" style="background:${AV[hash(c.first + c.last) % AV.length]}">${esc(ini)}</div>
         <div><div class="n">${esc(c.first)} ${esc(c.last)}</div><div class="r">${esc([c.role, c.company].filter(Boolean).join(' · '))}</div></div></div>
       <div class="info">
@@ -646,6 +712,7 @@ function renderContacts(){
       <div class="tags">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>
     </div>`;
   }).join('') || '<div class="glass card empty" style="grid-column:1/-1">Aucun contact. Clique sur « + Nouveau contact ».</div>';
+  $('#ctList').querySelectorAll('.edit').forEach(b => b.onclick = () => openContact(contacts.find(c => c.id === b.dataset.id)));
   $('#ctList').querySelectorAll('.del').forEach(b => b.onclick = () => {
     if (!confirm('Supprimer ce contact ?')) return;
     contacts = contacts.filter(c => c.id !== b.dataset.id); store.set('contacts', contacts); renderContacts();
@@ -680,6 +747,11 @@ function drawContactGraph(list){
   box.querySelectorAll('.pn').forEach(g => { g.onmousemove = e => showTip(e, g.dataset.t); g.onmouseleave = hideTip });
 }
 renderContacts();
+
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => {
+  if (pro && pro.res.length && $('#net')) drawNet(pro.res, pro.target);
+  if ($('#ct').classList.contains('on')) renderContacts();
+}, 200) });
 </script>
 </body>
 </html>
